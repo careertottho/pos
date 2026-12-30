@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+@theme {
+  --font-bangla: "Tiro Bangla", "Hind Siliguri", Georgia, serif;
+  --font-ui: "Hind Siliguri", "Tiro Bangla", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #f7f6f2;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f0eee8;
+  --color-line: #e5e2d9;
+  --color-line-strong: #d3cec2;
+  --color-ink: #1a1d1b;
+  --color-ink-muted: #5a605c;
+  --color-ink-soft: #787e7a;
+  --color-brand: #14532d;
+  --color-brand-hover: #166534;
+  --color-brand-soft: #eaf3ed;
+  --color-accent: #15803d;
+  --color-warn: #b45309;
+  --color-warn-soft: #fef6e7;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fdf0f0;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-bangla);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    overflow-x: hidden;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Clean subtle scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #d3cec2;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #b8b2a4;
+  }
+}
+
+/* Mobile safe area spacing */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Hide scrollbars cleanly for horizontal category rails */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Smooth fade-in without layout shift */
+@keyframes softReveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-soft-reveal {
+  animation: softReveal 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Thermal Receipt Print Styling (58mm / 80mm / A4 clean print) */
+@media print {
+  @page {
+    margin: 6mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #printable-receipt,
+  #printable-receipt * {
+    visibility: visible;
+  }
+
+  #printable-receipt {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: 80mm;
+    margin: 0 auto;
+    padding: 0;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-soft-reveal {
+    animation: none;
+  }
+}

@@ -1,0 +1,375 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isStoreOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNonNegNumber(val, maxVal) {
+      return (val is int || val is float) && val >= 0 && val <= maxVal;
+    }
+
+    function isPosNumber(val, maxVal) {
+      return (val is int || val is float) && val > 0 && val <= maxVal;
+    }
+
+    function isDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Pure functions — no existing() or diff() calls)
+    // -------------------------------------------------------------------------
+    function isValidStoreProfile(data, ownerId) {
+      return data.keys().hasAll([
+        'ownerId', 'storeName', 'ownerName', 'phone', 'address',
+        'receiptFooter', 'vatPercent', 'useBanglaDigits', 'lowStockDefault',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'storeName', 'ownerName', 'phone', 'address',
+        'receiptFooter', 'vatPercent', 'useBanglaDigits', 'lowStockDefault',
+        'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == request.auth.uid
+      && data.ownerId == ownerId
+      && isBoundedString(data.storeName, 1, 120)
+      && isBoundedString(data.ownerName, 0, 100)
+      && isBoundedString(data.phone, 0, 30)
+      && isBoundedString(data.address, 0, 240)
+      && isBoundedString(data.receiptFooter, 0, 240)
+      && isNonNegNumber(data.vatPercent, 50)
+      && data.useBanglaDigits is bool
+      && isNonNegNumber(data.lowStockDefault, 10000)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, ownerId) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'category', 'unit', 'sku',
+        'buyPrice', 'sellPrice', 'stock', 'lowStockAlert',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'name', 'category', 'unit', 'sku',
+        'buyPrice', 'sellPrice', 'stock', 'lowStockAlert',
+        'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == request.auth.uid
+      && data.ownerId == ownerId
+      && isBoundedString(data.name, 1, 120)
+      && isBoundedString(data.category, 1, 60)
+      && isBoundedString(data.unit, 1, 30)
+      && isBoundedString(data.sku, 0, 60)
+      && isNonNegNumber(data.buyPrice, 10000000)
+      && isNonNegNumber(data.sellPrice, 10000000)
+      && (data.stock is int || data.stock is float) && data.stock >= -100000 && data.stock <= 10000000
+      && isNonNegNumber(data.lowStockAlert, 1000000)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data, ownerId) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'phone', 'address', 'dueAmount',
+        'totalPurchase', 'note', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'name', 'phone', 'address', 'dueAmount',
+        'totalPurchase', 'note', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == request.auth.uid
+      && data.ownerId == ownerId
+      && isBoundedString(data.name, 1, 120)
+      && isBoundedString(data.phone, 0, 30)
+      && isBoundedString(data.address, 0, 240)
+      && isNonNegNumber(data.dueAmount, 100000000)
+      && isNonNegNumber(data.totalPurchase, 1000000000)
+      && isBoundedString(data.note, 0, 240)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSaleItem(item) {
+      return item is map
+        && item.keys().hasAll(['productId', 'name', 'unit', 'qty', 'buyPrice', 'sellPrice', 'subtotal'])
+        && item.keys().hasOnly(['productId', 'name', 'unit', 'qty', 'buyPrice', 'sellPrice', 'subtotal'])
+        && isValidId(item.productId)
+        && isBoundedString(item.name, 1, 120)
+        && isBoundedString(item.unit, 1, 30)
+        && isPosNumber(item.qty, 100000)
+        && isNonNegNumber(item.buyPrice, 10000000)
+        && isNonNegNumber(item.sellPrice, 10000000)
+        && isNonNegNumber(item.subtotal, 100000000);
+    }
+
+    function isValidSale(data, ownerId) {
+      return data.keys().hasAll([
+        'ownerId', 'invoiceNo', 'items', 'subtotal', 'discount', 'vatAmount',
+        'total', 'totalCost', 'paidAmount', 'changeAmount', 'dueAmount',
+        'paymentMethod', 'customerId', 'customerName', 'note', 'status',
+        'dateKey', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'invoiceNo', 'items', 'subtotal', 'discount', 'vatAmount',
+        'total', 'totalCost', 'paidAmount', 'changeAmount', 'dueAmount',
+        'paymentMethod', 'customerId', 'customerName', 'note', 'status',
+        'dateKey', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == request.auth.uid
+      && data.ownerId == ownerId
+      && isBoundedString(data.invoiceNo, 1, 40)
+      && data.items is list
+      && data.items.size() > 0
+      && data.items.size() <= 50
+      && isValidSaleItem(data.items[0])
+      && isNonNegNumber(data.subtotal, 100000000)
+      && isNonNegNumber(data.discount, 100000000)
+      && isNonNegNumber(data.vatAmount, 100000000)
+      && isNonNegNumber(data.total, 100000000)
+      && isNonNegNumber(data.totalCost, 100000000)
+      && isNonNegNumber(data.paidAmount, 100000000)
+      && isNonNegNumber(data.changeAmount, 100000000)
+      && isNonNegNumber(data.dueAmount, 100000000)
+      && data.paymentMethod in ['cash', 'bkash', 'nagad', 'rocket', 'baki']
+      && (data.customerId == '' || isValidId(data.customerId))
+      && isBoundedString(data.customerName, 0, 120)
+      && isBoundedString(data.note, 0, 240)
+      && data.status in ['completed', 'voided']
+      && isDateKey(data.dateKey)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDuePayment(data, ownerId) {
+      return data.keys().hasAll([
+        'ownerId', 'customerId', 'customerName', 'amount', 'method',
+        'note', 'dateKey', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'customerId', 'customerName', 'amount', 'method',
+        'note', 'dateKey', 'createdAt'
+      ])
+      && data.ownerId == request.auth.uid
+      && data.ownerId == ownerId
+      && isValidId(data.customerId)
+      && isBoundedString(data.customerName, 1, 120)
+      && isPosNumber(data.amount, 100000000)
+      && data.method in ['cash', 'bkash', 'nagad', 'rocket']
+      && isBoundedString(data.note, 0, 240)
+      && isDateKey(data.dateKey)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidExpense(data, ownerId) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'category', 'entryType', 'amount',
+        'supplier', 'note', 'dateKey', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'title', 'category', 'entryType', 'amount',
+        'supplier', 'note', 'dateKey', 'createdAt'
+      ])
+      && data.ownerId == request.auth.uid
+      && data.ownerId == ownerId
+      && isBoundedString(data.title, 1, 140)
+      && isBoundedString(data.category, 1, 60)
+      && data.entryType in ['expense', 'purchase']
+      && isPosNumber(data.amount, 100000000)
+      && isBoundedString(data.supplier, 0, 120)
+      && isBoundedString(data.note, 0, 240)
+      && isDateKey(data.dateKey)
+      && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Store Document & Subcollections (Strictly Tenant-Isolated)
+    // -------------------------------------------------------------------------
+    match /stores/{ownerId} {
+      allow get: if isStoreOwner(ownerId) && isValidId(ownerId);
+      allow list: if false;
+
+      allow create: if isStoreOwner(ownerId)
+        && isValidId(ownerId)
+        && isValidStoreProfile(incoming(), ownerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isStoreOwner(ownerId)
+        && isValidId(ownerId)
+        && isValidStoreProfile(incoming(), ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'storeName', 'ownerName', 'phone', 'address',
+          'receiptFooter', 'vatPercent', 'useBanglaDigits',
+          'lowStockDefault', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Products
+      match /products/{productId} {
+        allow get: if isStoreOwner(ownerId) && isValidId(ownerId) && isValidId(productId);
+        allow list: if isStoreOwner(ownerId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isStoreOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(productId)
+          && isValidProduct(incoming(), ownerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isStoreOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(productId)
+          && isValidProduct(incoming(), ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit product details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'category', 'unit', 'sku',
+              'buyPrice', 'sellPrice', 'stock', 'lowStockAlert', 'updatedAt'
+            ])
+            // Action: Quick stock adjustment from POS sale or restock
+            || incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt'])
+          );
+
+        allow delete: if isStoreOwner(ownerId) && isValidId(ownerId) && isValidId(productId);
+      }
+
+      // Customers (PII strictly restricted to store owner)
+      match /customers/{customerId} {
+        allow get: if isStoreOwner(ownerId) && isValidId(ownerId) && isValidId(customerId);
+        allow list: if isStoreOwner(ownerId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isStoreOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(customerId)
+          && isValidCustomer(incoming(), ownerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isStoreOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(customerId)
+          && isValidCustomer(incoming(), ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Update customer profile
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'phone', 'address', 'note', 'updatedAt'
+            ])
+            // Action: Update credit balance on sale or void
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'dueAmount', 'totalPurchase', 'updatedAt'
+            ])
+            // Action: Record due payment
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'dueAmount', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isStoreOwner(ownerId) && isValidId(ownerId) && isValidId(customerId);
+      }
+
+      // Sales (Terminal state locked once voided)
+      match /sales/{saleId} {
+        allow get: if isStoreOwner(ownerId) && isValidId(ownerId) && isValidId(saleId);
+        allow list: if isStoreOwner(ownerId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isStoreOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(saleId)
+          && isValidSale(incoming(), ownerId)
+          && incoming().status == 'completed'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            incoming().customerId == ''
+            || exists(/databases/$(database)/documents/stores/$(ownerId)/customers/$(incoming().customerId))
+          );
+
+        allow update: if isStoreOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(saleId)
+          && isValidSale(incoming(), ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status == 'completed'
+          && incoming().status == 'voided'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // Due Payments (Immutable audit ledger)
+      match /duePayments/{paymentId} {
+        allow get: if isStoreOwner(ownerId) && isValidId(ownerId) && isValidId(paymentId);
+        allow list: if isStoreOwner(ownerId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isStoreOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(paymentId)
+          && isValidDuePayment(incoming(), ownerId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/stores/$(ownerId)/customers/$(incoming().customerId));
+
+        allow update: if false;
+        allow delete: if isStoreOwner(ownerId) && isValidId(ownerId) && isValidId(paymentId);
+      }
+
+      // Expenses & Wholesale Purchases
+      match /expenses/{expenseId} {
+        allow get: if isStoreOwner(ownerId) && isValidId(ownerId) && isValidId(expenseId);
+        allow list: if isStoreOwner(ownerId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isStoreOwner(ownerId)
+          && isValidId(ownerId)
+          && isValidId(expenseId)
+          && isValidExpense(incoming(), ownerId)
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isStoreOwner(ownerId) && isValidId(ownerId) && isValidId(expenseId);
+      }
+    }
+  }
+}

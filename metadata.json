@@ -1,0 +1,6 @@
+{
+  "name": "মুদি খাতা — মুদি দোকানের পিওএস",
+  "description": "বাংলাদেশের মুদি দোকানের জন্য পূর্ণাঙ্গ বাংলা পিওএস, স্টক, বাকি খাতা ও হিসাব-নিকাশের অ্যাপ।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

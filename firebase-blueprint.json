@@ -1,0 +1,145 @@
+{
+  "entities": {
+    "StoreProfile": {
+      "title": "StoreProfile",
+      "description": "Shop profile and POS configuration for an authenticated grocery store owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerName": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "address": { "type": "string", "maxLength": 240 },
+        "receiptFooter": { "type": "string", "maxLength": 240 },
+        "vatPercent": { "type": "number", "description": "Default VAT percentage (0 to 50)" },
+        "useBanglaDigits": { "type": "boolean" },
+        "lowStockDefault": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "storeName", "ownerName", "phone", "address", "receiptFooter", "vatPercent", "useBanglaDigits", "lowStockDefault", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A grocery store inventory product.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "sku": { "type": "string", "maxLength": 60 },
+        "buyPrice": { "type": "number" },
+        "sellPrice": { "type": "number" },
+        "stock": { "type": "number" },
+        "lowStockAlert": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "category", "unit", "sku", "buyPrice", "sellPrice", "stock", "lowStockAlert", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer record and baki (credit due) balance, isolated under the store owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "address": { "type": "string", "maxLength": 240 },
+        "dueAmount": { "type": "number" },
+        "totalPurchase": { "type": "number" },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "phone", "address", "dueAmount", "totalPurchase", "note", "createdAt", "updatedAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Completed or voided POS sales invoice with bounded line items (max 50).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNo": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "items": { "type": "array", "description": "Bounded list of up to 50 sold line items." },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "vatAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "totalCost": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "changeAmount": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bkash", "nagad", "rocket", "baki"] },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["completed", "voided"] },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "invoiceNo", "items", "subtotal", "discount", "vatAmount", "total", "totalCost", "paidAmount", "changeAmount", "dueAmount", "paymentMethod", "customerId", "customerName", "note", "status", "dateKey", "createdAt", "updatedAt"]
+    },
+    "DuePayment": {
+      "title": "DuePayment",
+      "description": "Record of a customer paying back part or all of their baki (credit due).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["cash", "bkash", "nagad", "rocket"] },
+        "note": { "type": "string", "maxLength": 240 },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "customerId", "customerName", "amount", "method", "note", "dateKey", "createdAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Daily shop expense or wholesale purchase entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "entryType": { "type": "string", "enum": ["expense", "purchase"] },
+        "amount": { "type": "number" },
+        "supplier": { "type": "string", "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 240 },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "entryType", "amount", "supplier", "note", "dateKey", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/stores/{ownerId}": {
+      "schema": { "$ref": "#/entities/StoreProfile" },
+      "description": "Owner-isolated store profile and POS settings."
+    },
+    "/stores/{ownerId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Inventory product catalog owned by the store owner."
+    },
+    "/stores/{ownerId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer directory and credit due balances (PII restricted strictly to owner)."
+    },
+    "/stores/{ownerId}/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "Sales invoices with terminal voided state protection."
+    },
+    "/stores/{ownerId}/duePayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/DuePayment" },
+      "description": "Immutable due payment receipts linked to customers."
+    },
+    "/stores/{ownerId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Shop operating expenses and wholesale purchase logs."
+    }
+  }
+}

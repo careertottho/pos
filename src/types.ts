@@ -39,6 +39,7 @@ export interface Product {
   sellPrice: number;
   stock: number;
   lowStockAlert: number;
+  imageUrl?: string;
   createdAt?: Timestamp | Date | null;
   updatedAt?: Timestamp | Date | null;
 }

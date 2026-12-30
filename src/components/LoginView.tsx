@@ -1,14 +1,44 @@
 import { useState } from 'react';
-import { Store, ShieldCheck, Smartphone, Printer, BookOpen, ArrowRight } from 'lucide-react';
+import {
+  Store,
+  ShieldCheck,
+  Smartphone,
+  Printer,
+  BookOpen,
+  ArrowRight,
+  Copy,
+  Check,
+  ExternalLink,
+} from 'lucide-react';
 import { useStore } from '../contexts/StoreContext';
+import firebaseAppletConfig from '../../firebase-applet-config.json';
 
 const HERO_IMG = '/src/assets/images/grocery_store_counter_1798647271243.jpg';
 const PANTRY_IMG = '/src/assets/images/bengali_spices_pantry_1798647272628.jpg';
 
 export function LoginView() {
-  const { handleSignIn, signingIn, signInError } = useStore();
+  const { handleSignIn, signingIn, signInError, signInErrorCode, notify } = useStore();
   const [heroFailed, setHeroFailed] = useState(false);
   const [pantryFailed, setPantryFailed] = useState(false);
+  const [copiedDomain, setCopiedDomain] = useState(false);
+
+  const currentDomain =
+    typeof window !== 'undefined' ? window.location.hostname : '';
+  const projectId =
+    import.meta.env.VITE_FIREBASE_PROJECT_ID || firebaseAppletConfig.projectId;
+  const firebaseAuthSettingsUrl = `https://console.firebase.google.com/project/${projectId}/authentication/settings`;
+
+  const handleCopyDomain = async () => {
+    if (!currentDomain) return;
+    try {
+      await navigator.clipboard.writeText(currentDomain);
+      setCopiedDomain(true);
+      notify('ডোমেইনটি কপি হয়েছে');
+      window.setTimeout(() => setCopiedDomain(false), 2000);
+    } catch {
+      notify('কপি করা যায়নি, অনুগ্রহ করে লিখে নিন', 'error');
+    }
+  };
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
@@ -67,7 +97,48 @@ export function LoginView() {
             </div>
 
             {signInError ? (
-              <p className="text-sm text-danger mt-2 leading-relaxed">{signInError}</p>
+              signInErrorCode === 'unauthorized-domain' ? (
+                <div className="mt-3 p-4 rounded-xl border border-danger/30 bg-danger-soft text-sm space-y-3">
+                  <p className="text-danger font-medium leading-snug">{signInError}</p>
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    সমাধান করতে নিচের ডোমেইনটি কপি করে Firebase Console → Authentication →
+                    Settings → Authorized domains-এ যুক্ত করুন:
+                  </p>
+                  <div className="flex items-center gap-2 bg-surface border border-line rounded-lg p-2">
+                    <code className="flex-1 text-xs font-mono text-ink break-all px-1">
+                      {currentDomain}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyDomain()}
+                      className="min-h-[34px] px-2.5 rounded-md border border-line bg-canvas text-xs text-ink hover:bg-surface-muted inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      {copiedDomain ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-accent" />
+                          <span>কপি হয়েছে</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>কপি</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <a
+                    href={firebaseAuthSettingsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-brand underline underline-offset-4 hover:text-brand-hover"
+                  >
+                    <span>Firebase Authorized domains খুলুন</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              ) : (
+                <p className="text-sm text-danger mt-2 leading-relaxed">{signInError}</p>
+              )
             ) : (
               <p className="text-xs text-ink-soft mt-1">
                 আপনার প্রতিটি দোকানের তথ্য আপনার নিজস্ব অ্যাকাউন্টে সম্পূর্ণ সুরক্ষিত থাকবে।

@@ -8,6 +8,7 @@ export interface StarterProduct {
   sellPrice: number;
   stock: number;
   lowStockAlert: number;
+  imageUrl: string;
 }
 
 export const STARTER_GROCERY_ITEMS: StarterProduct[] = [
@@ -20,6 +21,7 @@ export const STARTER_GROCERY_ITEMS: StarterProduct[] = [
     sellPrice: 75,
     stock: 120,
     lowStockAlert: 20,
+    imageUrl: '/src/assets/images/prod_rice_dal_1798649166801.jpg',
   },
   {
     name: 'দেশি মসুর ডাল',
@@ -30,6 +32,7 @@ export const STARTER_GROCERY_ITEMS: StarterProduct[] = [
     sellPrice: 135,
     stock: 45,
     lowStockAlert: 10,
+    imageUrl: '/src/assets/images/prod_rice_dal_1798649166801.jpg',
   },
   {
     name: 'সয়াবিন তেল (১ লিটার)',
@@ -40,6 +43,7 @@ export const STARTER_GROCERY_ITEMS: StarterProduct[] = [
     sellPrice: 175,
     stock: 36,
     lowStockAlert: 8,
+    imageUrl: '/src/assets/images/prod_oil_ghee_1798649166463.jpg',
   },
   {
     name: 'খাঁটি সরিষার তেল (৫০০ মি.লি.)',
@@ -50,6 +54,7 @@ export const STARTER_GROCERY_ITEMS: StarterProduct[] = [
     sellPrice: 165,
     stock: 18,
     lowStockAlert: 5,
+    imageUrl: '/src/assets/images/prod_oil_ghee_1798649166463.jpg',
   },
   {
     name: 'আয়োডিনযুক্ত লবণ (১ কেজি)',
@@ -60,6 +65,7 @@ export const STARTER_GROCERY_ITEMS: StarterProduct[] = [
     sellPrice: 40,
     stock: 50,
     lowStockAlert: 10,
+    imageUrl: '/src/assets/images/prod_spices_salt_1798649168964.jpg',
   },
   {
     name: 'হলুদ গুঁড়া (২০০ গ্রাম)',
@@ -70,6 +76,7 @@ export const STARTER_GROCERY_ITEMS: StarterProduct[] = [
     sellPrice: 95,
     stock: 22,
     lowStockAlert: 6,
+    imageUrl: '/src/assets/images/prod_spices_salt_1798649168964.jpg',
   },
   {
     name: 'সাদা চিনি',
@@ -80,6 +87,7 @@ export const STARTER_GROCERY_ITEMS: StarterProduct[] = [
     sellPrice: 130,
     stock: 60,
     lowStockAlert: 15,
+    imageUrl: '/src/assets/images/prod_sugar_flour_1798649166721.jpg',
   },
   {
     name: 'ফার্মের ডিম',
@@ -90,6 +98,7 @@ export const STARTER_GROCERY_ITEMS: StarterProduct[] = [
     sellPrice: 150,
     stock: 14,
     lowStockAlert: 4,
+    imageUrl: '/src/assets/images/prod_eggs_dairy_1798649168136.jpg',
   },
   {
     name: 'প্যাকেট আটা (২ কেজি)',
@@ -100,6 +109,7 @@ export const STARTER_GROCERY_ITEMS: StarterProduct[] = [
     sellPrice: 115,
     stock: 28,
     lowStockAlert: 6,
+    imageUrl: '/src/assets/images/prod_sugar_flour_1798649166721.jpg',
   },
   {
     name: 'চা পাতা (৪০০ গ্রাম)',
@@ -110,5 +120,6 @@ export const STARTER_GROCERY_ITEMS: StarterProduct[] = [
     sellPrice: 210,
     stock: 16,
     lowStockAlert: 5,
+    imageUrl: '/src/assets/images/prod_tea_snacks_1798649167132.jpg',
   },
 ];

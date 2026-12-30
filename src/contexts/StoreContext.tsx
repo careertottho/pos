@@ -23,6 +23,7 @@ interface StoreContextValue {
   useBanglaDigits: boolean;
   toasts: ToastMessage[];
   signInError: string;
+  signInErrorCode: 'unauthorized-domain' | 'popup-blocked' | 'other' | '';
   signingIn: boolean;
   notify: (text: string, tone?: 'success' | 'error' | 'info') => void;
   dismissToast: (id: number) => void;
@@ -40,6 +41,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [dataLoading, setDataLoading] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [signInError, setSignInError] = useState('');
+  const [signInErrorCode, setSignInErrorCode] = useState<
+    'unauthorized-domain' | 'popup-blocked' | 'other' | ''
+  >('');
 
   const [profile, setProfile] = useState<StoreProfile | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
@@ -109,18 +113,40 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const handleSignIn = useCallback(async () => {
     setSignInError('');
+    setSignInErrorCode('');
     setSigningIn(true);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
       const msg = err instanceof Error ? err.message : '';
-      if (msg.includes('popup-closed-by-user')) {
+      console.error('Google sign-in failed:', code, msg);
+      if (code === 'auth/popup-closed-by-user' || msg.includes('popup-closed-by-user')) {
+        setSignInErrorCode('other');
         setSignInError('সাইন-ইন উইন্ডো বন্ধ করা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
-      } else if (msg.includes('unauthorized-domain')) {
+      } else if (
+        code === 'auth/unauthorized-domain' ||
+        msg.includes('unauthorized-domain')
+      ) {
+        setSignInErrorCode('unauthorized-domain');
         setSignInError(
-          'এই ডোমেইনটি Firebase Console → Authentication → Authorized domains-এ যুক্ত করুন।'
+          'এই ডোমেইনটি এখনো Firebase Authentication-এ অনুমোদিত নয়।'
+        );
+      } else if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
+        setSignInErrorCode('popup-blocked');
+        setSignInError(
+          'ব্রাউজার পপ-আপ ব্লক করেছে। ব্রাউজারের সেটিংস থেকে পপ-আপ অনুমতি দিয়ে আবার চেষ্টা করুন।'
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setSignInErrorCode('other');
+        setSignInError(
+          'Firebase Console → Authentication → Sign-in method থেকে Google চালু করুন।'
         );
       } else {
+        setSignInErrorCode('other');
         setSignInError('গুগল দিয়ে লগইন করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
       }
     } finally {
@@ -152,6 +178,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         useBanglaDigits: profile?.useBanglaDigits ?? true,
         toasts,
         signInError,
+        signInErrorCode,
         signingIn,
         notify,
         dismissToast,

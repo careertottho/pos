@@ -17,6 +17,8 @@ import {
   updateProduct,
 } from '../services/posService';
 import { PRODUCT_CATEGORIES, PRODUCT_UNITS, type Product } from '../types';
+import { ProductThumbnail } from './ProductThumbnail';
+import { PRESET_PRODUCT_IMAGES } from '../utils/productImages';
 import { downloadCsv, formatMoney, formatNum, safeNumber } from '../utils/format';
 
 interface ProductFormState {
@@ -28,6 +30,7 @@ interface ProductFormState {
   sellPrice: string;
   stock: string;
   lowStockAlert: string;
+  imageUrl: string;
 }
 
 const EMPTY_FORM: ProductFormState = {
@@ -39,6 +42,7 @@ const EMPTY_FORM: ProductFormState = {
   sellPrice: '',
   stock: '',
   lowStockAlert: '5',
+  imageUrl: '',
 };
 
 export function ProductsView() {
@@ -46,6 +50,24 @@ export function ProductsView() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('সব');
   const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [viewMode, setViewMode] = useState<'grid4' | 'grid6' | 'table'>(() => {
+    try {
+      const saved = window.localStorage.getItem('products_view_mode');
+      if (saved === 'grid6' || saved === 'table') return saved;
+      return 'grid4';
+    } catch {
+      return 'grid4';
+    }
+  });
+
+  const handleSetViewMode = (mode: 'grid4' | 'grid6' | 'table') => {
+    setViewMode(mode);
+    try {
+      window.localStorage.setItem('products_view_mode', mode);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -96,6 +118,7 @@ export function ProductsView() {
       sellPrice: String(p.sellPrice),
       stock: String(p.stock),
       lowStockAlert: String(p.lowStockAlert),
+      imageUrl: p.imageUrl || '',
     });
     setModalOpen(true);
   };
@@ -118,6 +141,7 @@ export function ProductsView() {
         sellPrice: safeNumber(form.sellPrice, 0),
         stock: safeNumber(form.stock, 0),
         lowStockAlert: safeNumber(form.lowStockAlert, 5),
+        imageUrl: form.imageUrl.trim(),
       };
       if (editing) {
         await updateProduct(user.uid, editing.id, payload);
@@ -265,6 +289,33 @@ export function ProductsView() {
         >
           কম স্টক ({formatNum(lowStockCount, useBanglaDigits)})
         </button>
+
+        <div
+          className="hidden md:flex items-center gap-1 p-1 rounded-lg bg-surface-muted border border-line shrink-0"
+          role="group"
+          aria-label="দেখার ধরন"
+        >
+          {(
+            [
+              ['grid4', '৪ কলাম'],
+              ['grid6', '৬ কলাম'],
+              ['table', 'তালিকা'],
+            ] as const
+          ).map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => handleSetViewMode(mode)}
+              className={`px-2.5 py-1.5 min-h-[32px] rounded-md text-xs font-medium cursor-pointer whitespace-nowrap transition-colors ${
+                viewMode === mode
+                  ? 'bg-surface text-ink shadow-xs'
+                  : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Content */}
@@ -293,9 +344,8 @@ export function ProductsView() {
           </div>
         </div>
       ) : (
-        <>
-          {/* Desktop Table */}
-          <div className="hidden md:block bg-surface border border-line rounded-xl overflow-hidden">
+        viewMode === 'table' ? (
+          <div className="bg-surface border border-line rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -317,10 +367,20 @@ export function ProductsView() {
                     return (
                       <tr key={p.id} className="hover:bg-canvas/60 transition-colors">
                         <td className="px-4 py-3">
-                          <p className="font-medium text-ink">{p.name}</p>
-                          {p.sku && (
-                            <p className="text-xs text-ink-soft font-mono">{p.sku}</p>
-                          )}
+                          <div className="flex items-center gap-3">
+                            <ProductThumbnail
+                              name={p.name}
+                              category={p.category}
+                              imageUrl={p.imageUrl}
+                              className="w-10 h-10 rounded-lg border border-line shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-medium text-ink truncate">{p.name}</p>
+                              {p.sku && (
+                                <p className="text-xs text-ink-soft font-mono">{p.sku}</p>
+                              )}
+                            </div>
+                          </div>
                         </td>
                         <td className="px-4 py-3 text-ink-muted">{p.category}</td>
                         <td className="px-4 py-3 text-right tabular-nums font-ui text-ink-muted">
@@ -399,83 +459,122 @@ export function ProductsView() {
               </p>
             )}
           </div>
+        ) : (
+          <div>
+            {filtered.length === 0 ? (
+              <div className="bg-surface border border-line rounded-xl py-12 text-center text-sm text-ink-muted">
+                ফিল্টার অনুযায়ী কোনো পণ্য পাওয়া যায়নি
+              </div>
+            ) : (
+              <div
+                className={`grid gap-3 ${
+                  viewMode === 'grid6'
+                    ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6'
+                    : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'
+                }`}
+              >
+                {filtered.map((p) => {
+                  const isOut = p.stock <= 0;
+                  const isLow = !isOut && p.stock <= p.lowStockAlert;
+                  const isCompact = viewMode === 'grid6';
+                  return (
+                    <div
+                      key={p.id}
+                      className="group bg-surface border border-line hover:border-line-strong rounded-xl overflow-hidden flex flex-col transition-colors"
+                    >
+                      <ProductThumbnail
+                        name={p.name}
+                        category={p.category}
+                        imageUrl={p.imageUrl}
+                        aspectClass={isCompact ? 'aspect-square' : 'aspect-[4/3]'}
+                      />
 
-          {/* Mobile List */}
-          <div className="md:hidden bg-surface border border-line rounded-xl divide-y divide-line">
-            {filtered.map((p) => {
-              const isOut = p.stock <= 0;
-              const isLow = !isOut && p.stock <= p.lowStockAlert;
-              return (
-                <div key={p.id} className="p-4 flex flex-col gap-2.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-medium text-ink text-base truncate">{p.name}</p>
-                      <p className="text-xs text-ink-muted">
-                        {p.category}
-                        {p.sku ? ` · ${p.sku}` : ''}
-                      </p>
+                      <div className={`flex-1 flex flex-col justify-between ${isCompact ? 'p-2.5' : 'p-3.5'}`}>
+                        <div>
+                          <p className="text-[11px] text-ink-soft truncate">
+                            {p.category}
+                            {!isCompact && p.sku ? ` · ${p.sku}` : ''}
+                          </p>
+                          <h3
+                            className={`font-medium text-ink leading-snug line-clamp-2 mt-0.5 ${
+                              isCompact ? 'text-xs sm:text-sm' : 'text-sm sm:text-[15px]'
+                            }`}
+                          >
+                            {p.name}
+                          </h3>
+                        </div>
+
+                        <div className="mt-2.5 pt-2 border-t border-line/80 space-y-2">
+                          <div className="flex items-end justify-between gap-2">
+                            <p
+                              className={`font-semibold font-ui tabular-nums text-brand ${
+                                isCompact ? 'text-sm' : 'text-base'
+                              }`}
+                            >
+                              {formatMoney(p.sellPrice, useBanglaDigits)}
+                            </p>
+                            <p
+                              className={`text-[11px] tabular-nums ${
+                                isOut
+                                  ? 'text-danger font-medium'
+                                  : isLow
+                                    ? 'text-warn'
+                                    : 'text-ink-muted'
+                              }`}
+                            >
+                              {isOut
+                                ? 'স্টক শেষ'
+                                : `${formatNum(p.stock, useBanglaDigits)} ${p.unit}`}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRestockTarget(p);
+                                setRestockQty('');
+                              }}
+                              className="flex-1 min-h-[32px] px-2 rounded-md border border-line bg-canvas hover:bg-brand-soft hover:text-brand hover:border-brand text-[11px] text-ink transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              + স্টক
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEdit(p)}
+                              aria-label="সম্পাদনা"
+                              className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-md border border-line text-ink-muted hover:text-ink hover:bg-surface-muted cursor-pointer shrink-0"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            {deleteConfirmId === p.id ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleDelete(p.id)}
+                                className="min-h-[32px] px-2 rounded-md bg-danger text-white text-[11px] cursor-pointer shrink-0"
+                              >
+                                মুছুন
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteConfirmId(p.id)}
+                                aria-label="মুছুন"
+                                className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-md border border-line text-ink-soft hover:text-danger hover:bg-danger-soft cursor-pointer shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-semibold font-ui tabular-nums text-brand">
-                        {formatMoney(p.sellPrice, useBanglaDigits)}
-                      </p>
-                      <p
-                        className={`text-xs tabular-nums ${
-                          isOut ? 'text-danger' : isLow ? 'text-warn' : 'text-ink-muted'
-                        }`}
-                      >
-                        {isOut
-                          ? 'স্টক শেষ'
-                          : `${formatNum(p.stock, useBanglaDigits)} ${p.unit}`}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-xs text-ink-soft tabular-nums">
-                      ক্রয়: {formatMoney(p.buyPrice, useBanglaDigits)}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRestockTarget(p);
-                          setRestockQty('');
-                        }}
-                        className="px-3 py-1.5 min-h-[36px] rounded-lg border border-line bg-canvas text-xs text-ink cursor-pointer"
-                      >
-                        + স্টক
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEdit(p)}
-                        className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border border-line text-ink-muted cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      {deleteConfirmId === p.id ? (
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(p.id)}
-                          className="px-2.5 py-1.5 min-h-[36px] rounded-lg bg-danger text-white text-xs cursor-pointer"
-                        >
-                          মুছুন
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setDeleteConfirmId(p.id)}
-                          className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border border-line text-ink-soft cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+                  );
+                })}
+              </div>
+            )}
           </div>
-        </>
+        )
       )}
 
       {/* Add / Edit Product Modal */}
@@ -602,6 +701,65 @@ export function ProductsView() {
                   placeholder="যেমন: RC-101 বা বারকোড স্ক্যান করুন"
                   className="w-full min-h-[42px] px-3 rounded-lg border border-line bg-canvas text-sm font-mono text-ink focus:outline-none focus:border-brand"
                 />
+              </div>
+
+              <div className="sm:col-span-2 space-y-2.5 pt-1 border-t border-line">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs text-ink-muted">
+                    পণ্যের ছবি (লিংক দিন অথবা নিচ থেকে নির্বাচন করুন)
+                  </label>
+                  {form.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, imageUrl: '' })}
+                      className="text-[11px] text-ink-soft hover:text-danger cursor-pointer"
+                    >
+                      ডিফল্ট ছবি ব্যবহার
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <ProductThumbnail
+                    name={form.name || 'পণ্য'}
+                    category={form.category}
+                    imageUrl={form.imageUrl}
+                    className="w-12 h-12 rounded-lg border border-line shrink-0"
+                  />
+                  <input
+                    type="url"
+                    value={form.imageUrl}
+                    onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                    placeholder="https://example.com/product.jpg"
+                    maxLength={500}
+                    className="flex-1 min-h-[42px] px-3 rounded-lg border border-line bg-canvas text-xs font-mono text-ink focus:outline-none focus:border-brand"
+                  />
+                </div>
+
+                <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                  {PRESET_PRODUCT_IMAGES.map((preset) => {
+                    const selected = form.imageUrl === preset.url;
+                    return (
+                      <button
+                        key={preset.url}
+                        type="button"
+                        title={preset.label}
+                        onClick={() => setForm({ ...form, imageUrl: preset.url })}
+                        className={`rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
+                          selected
+                            ? 'border-brand ring-1 ring-brand'
+                            : 'border-line hover:border-line-strong'
+                        }`}
+                      >
+                        <img
+                          src={preset.url}
+                          alt={preset.label}
+                          className="w-full aspect-square object-cover"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

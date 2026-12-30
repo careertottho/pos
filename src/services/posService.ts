@@ -209,6 +209,7 @@ export interface ProductInput {
   sellPrice: number;
   stock: number;
   lowStockAlert: number;
+  imageUrl?: string;
 }
 
 export async function createProduct(uid: string, input: ProductInput): Promise<string> {
@@ -225,6 +226,7 @@ export async function createProduct(uid: string, input: ProductInput): Promise<s
       sellPrice: Math.min(10000000, Math.max(0, safeNumber(input.sellPrice))),
       stock: Math.min(10000000, Math.max(-100000, safeNumber(input.stock))),
       lowStockAlert: Math.min(1000000, Math.max(0, safeNumber(input.lowStockAlert, 5))),
+      imageUrl: clampStr(input.imageUrl || '', 500),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -250,6 +252,7 @@ export async function updateProduct(
       sellPrice: Math.min(10000000, Math.max(0, safeNumber(input.sellPrice))),
       stock: Math.min(10000000, Math.max(-100000, safeNumber(input.stock))),
       lowStockAlert: Math.min(1000000, Math.max(0, safeNumber(input.lowStockAlert, 5))),
+      imageUrl: clampStr(input.imageUrl || '', 500),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -298,6 +301,7 @@ export async function importStarterCatalog(uid: string): Promise<number> {
         sellPrice: item.sellPrice,
         stock: item.stock,
         lowStockAlert: item.lowStockAlert,
+        imageUrl: clampStr(item.imageUrl || '', 500),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });

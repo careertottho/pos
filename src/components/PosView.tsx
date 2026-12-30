@@ -24,6 +24,7 @@ import {
   type Product,
   type Sale,
 } from '../types';
+import { ProductThumbnail } from './ProductThumbnail';
 import { formatMoney, formatNum, generateInvoiceNo, safeNumber } from '../utils/format';
 
 interface PosViewProps {
@@ -57,6 +58,22 @@ export function PosView({ onNavigate, onSaleComplete }: PosViewProps) {
   const [submitting, setSubmitting] = useState(false);
   const [importingStarter, setImportingStarter] = useState(false);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [gridCols, setGridCols] = useState<4 | 6>(() => {
+    try {
+      return window.localStorage.getItem('pos_grid_cols') === '6' ? 6 : 4;
+    } catch {
+      return 4;
+    }
+  });
+
+  const handleSetGridCols = (cols: 4 | 6) => {
+    setGridCols(cols);
+    try {
+      window.localStorage.setItem('pos_grid_cols', String(cols));
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   // Quick customer add modal
   const [addingCustomer, setAddingCustomer] = useState(false);
@@ -557,24 +574,54 @@ export function PosView({ onNavigate, onSaleComplete }: PosViewProps) {
             />
           </div>
 
-          {categories.length > 1 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-3.5 py-2 min-h-[38px] rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
-                    selectedCategory === cat
-                      ? 'bg-brand text-white border-brand'
-                      : 'bg-surface text-ink-muted border-line hover:text-ink'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 flex-1 min-w-0">
+              {categories.length > 1 &&
+                categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3.5 py-2 min-h-[38px] rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                      selectedCategory === cat
+                        ? 'bg-brand text-white border-brand'
+                        : 'bg-surface text-ink-muted border-line hover:text-ink'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
             </div>
-          )}
+
+            <div
+              className="hidden md:flex items-center gap-1 p-1 rounded-lg bg-surface-muted border border-line shrink-0"
+              role="group"
+              aria-label="গ্রিড কলাম সংখ্যা"
+            >
+              <button
+                type="button"
+                onClick={() => handleSetGridCols(4)}
+                className={`px-2.5 py-1.5 min-h-[32px] rounded-md text-xs font-medium cursor-pointer whitespace-nowrap transition-colors ${
+                  gridCols === 4
+                    ? 'bg-surface text-ink shadow-xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                ৪ কলাম
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetGridCols(6)}
+                className={`px-2.5 py-1.5 min-h-[32px] rounded-md text-xs font-medium cursor-pointer whitespace-nowrap transition-colors ${
+                  gridCols === 6
+                    ? 'bg-surface text-ink shadow-xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                ৬ কলাম
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Product Grid */}
@@ -620,60 +667,90 @@ export function PosView({ onNavigate, onSaleComplete }: PosViewProps) {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
+            <div
+              className={`grid gap-3 ${
+                gridCols === 6
+                  ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6'
+                  : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'
+              }`}
+            >
               {filteredProducts.map((product) => {
                 const inCartQty = cartQtyMap.get(product.id) || 0;
                 const isOut = product.stock <= 0;
                 const isLow = !isOut && product.stock <= product.lowStockAlert;
+                const isCompact = gridCols === 6;
                 return (
                   <button
                     key={product.id}
                     type="button"
                     onClick={() => addToCart(product)}
-                    className={`group text-left p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between min-h-[118px] active:scale-[0.98] ${
+                    className={`group text-left rounded-xl border overflow-hidden transition-all cursor-pointer flex flex-col active:scale-[0.98] ${
                       inCartQty > 0
                         ? 'bg-brand-soft border-brand'
                         : 'bg-surface border-line hover:border-line-strong'
                     }`}
                   >
-                    <div>
-                      <p className="text-[11px] text-ink-soft truncate mb-1">
-                        {product.category}
-                      </p>
-                      <h3 className="text-sm sm:text-[15px] font-medium text-ink leading-snug line-clamp-2">
-                        {product.name}
-                      </h3>
-                    </div>
+                    <ProductThumbnail
+                      name={product.name}
+                      category={product.category}
+                      imageUrl={product.imageUrl}
+                      aspectClass={isCompact ? 'aspect-square' : 'aspect-[4/3]'}
+                    />
 
-                    <div className="mt-3 pt-2 border-t border-line/80 flex items-end justify-between gap-2">
+                    <div className={`flex-1 flex flex-col justify-between ${isCompact ? 'p-2.5' : 'p-3'}`}>
                       <div>
-                        <p className="text-base font-semibold font-ui tabular-nums text-brand">
-                          {formatMoney(product.sellPrice, useBanglaDigits)}
-                        </p>
-                        <p
-                          className={`text-[11px] tabular-nums ${
-                            isOut
-                              ? 'text-danger font-medium'
-                              : isLow
-                                ? 'text-warn'
-                                : 'text-ink-soft'
+                        {!isCompact && (
+                          <p className="text-[11px] text-ink-soft truncate mb-0.5">
+                            {product.category}
+                          </p>
+                        )}
+                        <h3
+                          className={`font-medium text-ink leading-snug line-clamp-2 ${
+                            isCompact ? 'text-xs sm:text-sm' : 'text-sm sm:text-[15px]'
                           }`}
                         >
-                          {isOut
-                            ? 'স্টক শেষ'
-                            : `${formatNum(product.stock, useBanglaDigits)} ${product.unit}`}
-                        </p>
+                          {product.name}
+                        </h3>
                       </div>
 
-                      {inCartQty > 0 ? (
-                        <span className="text-xs font-semibold font-ui tabular-nums text-brand">
-                          ×{formatNum(inCartQty, useBanglaDigits)}
-                        </span>
-                      ) : (
-                        <span className="w-7 h-7 rounded-md bg-canvas group-hover:bg-brand group-hover:text-white text-ink-muted flex items-center justify-center transition-colors shrink-0">
-                          <Plus className="w-4 h-4" />
-                        </span>
-                      )}
+                      <div className="mt-2 pt-2 border-t border-line/80 flex items-end justify-between gap-1.5">
+                        <div className="min-w-0">
+                          <p
+                            className={`font-semibold font-ui tabular-nums text-brand truncate ${
+                              isCompact ? 'text-sm' : 'text-base'
+                            }`}
+                          >
+                            {formatMoney(product.sellPrice, useBanglaDigits)}
+                          </p>
+                          <p
+                            className={`text-[11px] tabular-nums truncate ${
+                              isOut
+                                ? 'text-danger font-medium'
+                                : isLow
+                                  ? 'text-warn'
+                                  : 'text-ink-soft'
+                            }`}
+                          >
+                            {isOut
+                              ? 'স্টক শেষ'
+                              : `${formatNum(product.stock, useBanglaDigits)} ${product.unit}`}
+                          </p>
+                        </div>
+
+                        {inCartQty > 0 ? (
+                          <span className="text-xs font-semibold font-ui tabular-nums text-brand shrink-0">
+                            ×{formatNum(inCartQty, useBanglaDigits)}
+                          </span>
+                        ) : (
+                          <span
+                            className={`rounded-md bg-canvas group-hover:bg-brand group-hover:text-white text-ink-muted flex items-center justify-center transition-colors shrink-0 ${
+                              isCompact ? 'w-6 h-6' : 'w-7 h-7'
+                            }`}
+                          >
+                            <Plus className={isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </button>
                 );

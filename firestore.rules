@@ -83,7 +83,7 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId', 'name', 'category', 'unit', 'sku',
-        'buyPrice', 'sellPrice', 'stock', 'lowStockAlert',
+        'buyPrice', 'sellPrice', 'stock', 'lowStockAlert', 'imageUrl',
         'createdAt', 'updatedAt'
       ])
       && data.ownerId == request.auth.uid
@@ -92,6 +92,7 @@ service cloud.firestore {
       && isBoundedString(data.category, 1, 60)
       && isBoundedString(data.unit, 1, 30)
       && isBoundedString(data.sku, 0, 60)
+      && (!('imageUrl' in data) || isBoundedString(data.imageUrl, 0, 500))
       && isNonNegNumber(data.buyPrice, 10000000)
       && isNonNegNumber(data.sellPrice, 10000000)
       && (data.stock is int || data.stock is float) && data.stock >= -100000 && data.stock <= 10000000
@@ -262,7 +263,7 @@ service cloud.firestore {
           && (
             // Action: Edit product details
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'category', 'unit', 'sku',
+              'name', 'category', 'unit', 'sku', 'imageUrl',
               'buyPrice', 'sellPrice', 'stock', 'lowStockAlert', 'updatedAt'
             ])
             // Action: Quick stock adjustment from POS sale or restock

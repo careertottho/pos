@@ -33,6 +33,7 @@
         "sellPrice": { "type": "number" },
         "stock": { "type": "number" },
         "lowStockAlert": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
